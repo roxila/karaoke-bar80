@@ -59,36 +59,40 @@
   </main>
   <small>Bar 80 · Brasília</small>
 <script>
-// Endereço do karaokê (o programa do bar, pelo túnel do ngrok)
-const KARAOKE = 'https://manpower-protozoan-murky.ngrok-free.dev';
+// O endereço do karaokê muda a cada noite (túnel da Cloudflare): o programa do bar escreve o de hoje em endereco.json.
+// O ngrok é o endereço de reserva.
+const RESERVA = 'https://manpower-protozoan-murky.ngrok-free.dev';
 // Horário guardado da última vez que o karaokê respondeu (ou o padrão do bar)
 const HOURS_DEFAULT = { openTime: '20:00', closeTime: '03:00' };
 const $ = (id) => document.getElementById(id);
 const show = (id) => ['checking', 'open', 'closed'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
-const target = KARAOKE + '/' + location.search + location.hash; // mantém o código do QR (check-in)
-$('go').href = target;
 function hoursText() {
   let h = HOURS_DEFAULT; try { h = JSON.parse(localStorage.getItem('b80_hours')) || h; } catch {}
   return h.openTime && h.closeTime ? `O karaokê funciona das <b>${h.openTime}</b> às <b>${h.closeTime}</b>.` : '';
 }
+async function getJson(url, opts) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+  try { const r = await fetch(url, { ...opts, signal: ctl.signal, cache: 'no-store' }); return r.ok ? await r.json() : null; }
+  catch { return null; } finally { clearTimeout(t); }
+}
 let timer = null;
 async function check() {
   clearTimeout(timer); show('checking');
-  try {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
-    const r = await fetch(KARAOKE + '/api/status', { headers: { 'ngrok-skip-browser-warning': '1' }, signal: ctl.signal, cache: 'no-store' });
-    clearTimeout(t);
-    const s = await r.json();
-    if (!s || !s.karaoke) throw new Error('sem resposta');
+  const addr = await getJson('endereco.json?t=' + Date.now());
+  const list = [...new Set([addr && addr.url, RESERVA].filter(Boolean).map((u) => u.replace(/\/+$/, '')))];
+  for (const base of list) {
+    const s = await getJson(base + '/api/status', { headers: { 'ngrok-skip-browser-warning': '1' } });
+    if (!s || !s.karaoke) continue;
     try { localStorage.setItem('b80_hours', JSON.stringify({ openTime: s.openTime, closeTime: s.closeTime })); } catch {}
-    show('open');
+    const target = base + '/' + location.search; // mantém o código do QR (check-in)
+    $('go').href = target; show('open');
     $('openInfo').textContent = s.ordersPaused ? 'Os pedidos estão pausados agora, mas você já pode ver a fila.'
       : s.queue ? `${s.queue} ${s.queue === 1 ? 'pessoa' : 'pessoas'} na fila. Entrando…` : 'A fila está vazia: corre que é sua vez! Entrando…';
-    setTimeout(() => { location.href = target; }, 1500);
-  } catch {
-    show('closed'); $('hours').innerHTML = hoursText();
-    timer = setTimeout(check, 30000); // confere de novo sozinho
+    setTimeout(() => { location.href = target; }, 1200);
+    return;
   }
+  show('closed'); $('hours').innerHTML = hoursText();
+  timer = setTimeout(check, 20000); // confere de novo sozinho (o karaokê pode estar ligando agora)
 }
 $('retry').onclick = check;
 check();

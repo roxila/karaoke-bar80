@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07051a">
+<title>Bar 80 — Entrar</title>
+<link rel="icon" href="favicon.svg">
+<style>
+  /* Página fixa do Bar 80: fica no ar sempre. Se o karaokê estiver ligado, leva o cliente para ele;
+     se estiver desligado, avisa que está fechado. Nenhum dado do cliente é guardado aqui. */
+  @font-face { font-family: Monoton; src: url(fonts/monoton.woff2) format('woff2'); font-display: swap; }
+  @font-face { font-family: PS2P; src: url(fonts/press-start-2p.woff2) format('woff2'); font-display: swap; }
+  @font-face { font-family: VT323; src: url(fonts/vt323.woff2) format('woff2'); font-display: swap; }
+  :root { --accent: #ff2bd6; --accent2: #22e6ff; --yellow: #ffe14d; --ok: #39ff88; --bad: #ff4d6d; --bg: #07051a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: #f1eaff; font: 17px/1.5 system-ui, sans-serif; }
+  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 18px;
+    background: linear-gradient(180deg, #07051a 0%, #2a0a4d 55%, #ff2bd655 70%, #07051a 71%),
+      repeating-linear-gradient(90deg, rgba(255, 43, 214, .28) 0 2px, transparent 2px 60px) 0 71% / 100% 29% no-repeat,
+      repeating-linear-gradient(0deg, rgba(255, 43, 214, .28) 0 2px, transparent 2px 30px) 0 100% / 100% 29% no-repeat, #07051a; }
+  .logo { font-family: Monoton, sans-serif; font-size: clamp(3.2rem, 17vw, 6rem); line-height: 1; letter-spacing: .04em; margin: 0;
+    color: #ffd6f6; text-shadow: 0 0 6px #ff2bd6, 0 0 18px #ff2bd6, 0 0 36px #ff2bd6; }
+  .logo b { font-weight: 400; color: #d6fbff; text-shadow: 0 0 6px #22e6ff, 0 0 18px #22e6ff, 0 0 36px #22e6ff; }
+  .sub { font-family: PS2P, monospace; font-size: .8rem; color: var(--accent2); letter-spacing: .2em; margin: 14px 0 26px; text-align: center; }
+  .card { width: 100%; max-width: 420px; background: rgba(7, 5, 26, .9); border: 2px solid var(--accent); border-radius: 12px;
+    padding: 22px 20px; text-align: center; box-shadow: 0 0 26px rgba(255, 43, 214, .45); }
+  .state { font-family: VT323, monospace; font-size: 2.1rem; line-height: 1.1; margin: 0 0 8px; }
+  .open { color: var(--ok); text-shadow: 0 0 10px rgba(57, 255, 136, .6); }
+  .closed { color: var(--bad); text-shadow: 0 0 10px rgba(255, 77, 109, .6); }
+  .wait { color: var(--yellow); }
+  p { margin: 8px 0; color: #cfc4ea; }
+  a.btn, button { display: block; width: 100%; margin-top: 16px; padding: 15px; border: 0; border-radius: 8px; cursor: pointer;
+    font: 700 1rem PS2P, monospace; letter-spacing: .03em; color: #fff; text-decoration: none; text-transform: uppercase;
+    background: var(--accent); box-shadow: 0 0 16px rgba(255, 43, 214, .7); }
+  button.sec { background: transparent; border: 1px solid #5b3f8f; box-shadow: none; color: #cfc4ea; font-size: .75rem; }
+  .dots::after { content: ''; animation: d 1.2s steps(4) infinite; }
+  @keyframes d { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+  small { display: block; margin-top: 22px; color: #8b7fae; font-size: .75rem; text-align: center; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+  <h1 class="logo">BAR <b>80</b></h1>
+  <div class="sub">★ KARAOKÊ ★</div>
+  <main class="card">
+    <div class="state wait" id="msg">Entrar com o Google</div>
+    <p id="info">Toque no botão abaixo. Depois você volta sozinho para o karaokê.</p>
+    <div id="gbtn" style="display:flex;justify-content:center;margin-top:14px;min-height:44px"></div>
+  </main>
+  <small>Bar 80 · Brasília</small>
+<script>
+// Login do Google do karaokê. O Google só aceita endereços cadastrados, e o do karaokê muda a cada noite;
+// por isso o botão fica nesta página (endereço fixo) e a credencial volta para o karaokê de hoje.
+const CLIENT_ID = '503238325634-hhrm5rirdseroh2ecvu9rq1gj0re9mcg.apps.googleusercontent.com';
+const RESERVA = 'https://manpower-protozoan-murky.ngrok-free.dev';
+const $ = (id) => document.getElementById(id);
+const back = decodeURIComponent((/[#&]back=([^&]+)/.exec(location.hash) || [])[1] || '');
+let backUrl = null; try { backUrl = new URL(back); } catch {}
+const fail = (t) => { $('msg').textContent = '⚠️ Não deu'; $('msg').className = 'state closed'; $('info').innerHTML = t; };
+async function start(tries) {
+  if (!backUrl) return fail('Abra esta página pelo botão "Entrar com o Google" do karaokê.');
+  let addr = null;
+  try { addr = await (await fetch('endereco.json?t=' + Date.now(), { cache: 'no-store' })).json(); } catch {}
+  // Só devolve a credencial para o karaokê de verdade (o endereço de hoje ou o de reserva)
+  const ok = [addr && addr.url, RESERVA].filter(Boolean).some((u) => { try { return new URL(u).origin === backUrl.origin; } catch { return false; } });
+  if (!ok) {
+    if (tries < 6) { $('info').textContent = 'Conferindo o endereço do karaokê…'; return setTimeout(() => start(tries + 1), 10000); }
+    return fail('Este link não é do karaokê do Bar 80. Escaneie de novo o QR Code do telão.');
+  }
+  const cid = (addr && addr.googleClientId) || CLIENT_ID;
+  const s = document.createElement('script');
+  s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+  s.onerror = () => fail('Não consegui abrir o login do Google. Confira a internet do celular.');
+  s.onload = () => {
+    $('info').textContent = 'Toque no botão abaixo. Depois você volta sozinho para o karaokê.';
+    google.accounts.id.initialize({ client_id: cid, callback: (r) => {
+      $('msg').textContent = '✅ Pronto!'; $('msg').className = 'state open'; $('info').textContent = 'Voltando para o karaokê…';
+      location.replace(backUrl.origin + backUrl.pathname + backUrl.search + '#gcred=' + encodeURIComponent(r.credential));
+    } });
+    google.accounts.id.renderButton($('gbtn'), { theme: 'filled_black', size: 'large', text: 'signin_with', shape: 'pill', width: 280 });
+  };
+  document.head.appendChild(s);
+}
+start(0);
+</script>
+</body>
+</html>
