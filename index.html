@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07051a">
+<title>Bar 80 — Karaokê</title>
+<link rel="icon" href="favicon.svg">
+<style>
+  /* Página fixa do Bar 80: fica no ar sempre. Se o karaokê estiver ligado, leva o cliente para ele;
+     se estiver desligado, avisa que está fechado. Nenhum dado do cliente é guardado aqui. */
+  @font-face { font-family: Monoton; src: url(fonts/monoton.woff2) format('woff2'); font-display: swap; }
+  @font-face { font-family: PS2P; src: url(fonts/press-start-2p.woff2) format('woff2'); font-display: swap; }
+  @font-face { font-family: VT323; src: url(fonts/vt323.woff2) format('woff2'); font-display: swap; }
+  :root { --accent: #ff2bd6; --accent2: #22e6ff; --yellow: #ffe14d; --ok: #39ff88; --bad: #ff4d6d; --bg: #07051a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: #f1eaff; font: 17px/1.5 system-ui, sans-serif; }
+  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 18px;
+    background: linear-gradient(180deg, #07051a 0%, #2a0a4d 55%, #ff2bd655 70%, #07051a 71%),
+      repeating-linear-gradient(90deg, rgba(255, 43, 214, .28) 0 2px, transparent 2px 60px) 0 71% / 100% 29% no-repeat,
+      repeating-linear-gradient(0deg, rgba(255, 43, 214, .28) 0 2px, transparent 2px 30px) 0 100% / 100% 29% no-repeat, #07051a; }
+  .logo { font-family: Monoton, sans-serif; font-size: clamp(3.2rem, 17vw, 6rem); line-height: 1; letter-spacing: .04em; margin: 0;
+    color: #ffd6f6; text-shadow: 0 0 6px #ff2bd6, 0 0 18px #ff2bd6, 0 0 36px #ff2bd6; }
+  .logo b { font-weight: 400; color: #d6fbff; text-shadow: 0 0 6px #22e6ff, 0 0 18px #22e6ff, 0 0 36px #22e6ff; }
+  .sub { font-family: PS2P, monospace; font-size: .8rem; color: var(--accent2); letter-spacing: .2em; margin: 14px 0 26px; text-align: center; }
+  .card { width: 100%; max-width: 420px; background: rgba(7, 5, 26, .9); border: 2px solid var(--accent); border-radius: 12px;
+    padding: 22px 20px; text-align: center; box-shadow: 0 0 26px rgba(255, 43, 214, .45); }
+  .state { font-family: VT323, monospace; font-size: 2.1rem; line-height: 1.1; margin: 0 0 8px; }
+  .open { color: var(--ok); text-shadow: 0 0 10px rgba(57, 255, 136, .6); }
+  .closed { color: var(--bad); text-shadow: 0 0 10px rgba(255, 77, 109, .6); }
+  .wait { color: var(--yellow); }
+  p { margin: 8px 0; color: #cfc4ea; }
+  a.btn, button { display: block; width: 100%; margin-top: 16px; padding: 15px; border: 0; border-radius: 8px; cursor: pointer;
+    font: 700 1rem PS2P, monospace; letter-spacing: .03em; color: #fff; text-decoration: none; text-transform: uppercase;
+    background: var(--accent); box-shadow: 0 0 16px rgba(255, 43, 214, .7); }
+  button.sec { background: transparent; border: 1px solid #5b3f8f; box-shadow: none; color: #cfc4ea; font-size: .75rem; }
+  .dots::after { content: ''; animation: d 1.2s steps(4) infinite; }
+  @keyframes d { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+  small { display: block; margin-top: 22px; color: #8b7fae; font-size: .75rem; text-align: center; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+  <h1 class="logo">BAR <b>80</b></h1>
+  <div class="sub">★ KARAOKÊ ★</div>
+  <main class="card">
+    <div id="checking"><div class="state wait">Conferindo<span class="dots"></span></div><p>Vendo se o karaokê está ligado.</p></div>
+    <div id="open" class="hidden">
+      <div class="state open">🟢 Karaokê aberto!</div>
+      <p id="openInfo">Entrando…</p>
+      <a class="btn" id="go" href="#">🎤 Pedir música</a>
+    </div>
+    <div id="closed" class="hidden">
+      <div class="state closed">🔴 Karaokê fechado</div>
+      <p id="hours"></p>
+      <p>Quando estiver no bar, escaneie o QR Code do telão para pedir sua música.</p>
+      <button class="sec" id="retry">↻ Tentar de novo</button>
+    </div>
+  </main>
+  <small>Bar 80 · Brasília</small>
+<script>
+// Endereço do karaokê (o programa do bar, pelo túnel do ngrok)
+const KARAOKE = 'https://manpower-protozoan-murky.ngrok-free.dev';
+// Horário guardado da última vez que o karaokê respondeu (ou o padrão do bar)
+const HOURS_DEFAULT = { openTime: '20:00', closeTime: '03:00' };
+const $ = (id) => document.getElementById(id);
+const show = (id) => ['checking', 'open', 'closed'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
+const target = KARAOKE + '/' + location.search + location.hash; // mantém o código do QR (check-in)
+$('go').href = target;
+function hoursText() {
+  let h = HOURS_DEFAULT; try { h = JSON.parse(localStorage.getItem('b80_hours')) || h; } catch {}
+  return h.openTime && h.closeTime ? `O karaokê funciona das <b>${h.openTime}</b> às <b>${h.closeTime}</b>.` : '';
+}
+let timer = null;
+async function check() {
+  clearTimeout(timer); show('checking');
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+    const r = await fetch(KARAOKE + '/api/status', { headers: { 'ngrok-skip-browser-warning': '1' }, signal: ctl.signal, cache: 'no-store' });
+    clearTimeout(t);
+    const s = await r.json();
+    if (!s || !s.karaoke) throw new Error('sem resposta');
+    try { localStorage.setItem('b80_hours', JSON.stringify({ openTime: s.openTime, closeTime: s.closeTime })); } catch {}
+    show('open');
+    $('openInfo').textContent = s.ordersPaused ? 'Os pedidos estão pausados agora, mas você já pode ver a fila.'
+      : s.queue ? `${s.queue} ${s.queue === 1 ? 'pessoa' : 'pessoas'} na fila. Entrando…` : 'A fila está vazia: corre que é sua vez! Entrando…';
+    setTimeout(() => { location.href = target; }, 1500);
+  } catch {
+    show('closed'); $('hours').innerHTML = hoursText();
+    timer = setTimeout(check, 30000); // confere de novo sozinho
+  }
+}
+$('retry').onclick = check;
+check();
+</script>
+</body>
+</html>

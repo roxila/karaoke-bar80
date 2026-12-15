@@ -1,0 +1,5 @@
+Fontes usadas no tema (todas gratuitas, licença SIL Open Font License 1.1):
+- Monoton (Vernon Adams) — letreiro de neon
+- Press Start 2P (CodeMan38) — estilo fliperama
+- VT323 (Peter Hull) — estilo tela de terminal
+Obtidas pelo projeto Fontsource (fontsource.org). Licença: https://openfontlicense.org
