@@ -53,6 +53,7 @@
 // Login do Google do karaokê. O Google só aceita endereços cadastrados, e o do karaokê muda a cada noite;
 // por isso o botão fica nesta página (endereço fixo) e a credencial volta para o karaokê de hoje.
 const CLIENT_ID = '503238325634-hhrm5rirdseroh2ecvu9rq1gj0re9mcg.apps.googleusercontent.com';
+const FIXO = 'https://bar80bsb.duckdns.org';
 const RESERVA = 'https://manpower-protozoan-murky.ngrok-free.dev';
 const $ = (id) => document.getElementById(id);
 const back = decodeURIComponent((/[#&]back=([^&]+)/.exec(location.hash) || [])[1] || '');
@@ -63,7 +64,7 @@ async function start(tries) {
   let addr = null;
   try { addr = await (await fetch('endereco.json?t=' + Date.now(), { cache: 'no-store' })).json(); } catch {}
   // Só devolve a credencial para o karaokê de verdade (o endereço de hoje ou o de reserva)
-  const ok = [addr && addr.url, RESERVA].filter(Boolean).some((u) => { try { return new URL(u).origin === backUrl.origin; } catch { return false; } });
+  const ok = [FIXO, addr && addr.url, RESERVA].filter(Boolean).some((u) => { try { return new URL(u).origin === backUrl.origin; } catch { return false; } });
   if (!ok) {
     if (tries < 6) { $('info').textContent = 'Conferindo o endereço do karaokê…'; return setTimeout(() => start(tries + 1), 10000); }
     return fail('Este link não é do karaokê do Bar 80. Escaneie de novo o QR Code do telão.');

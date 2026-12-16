@@ -61,6 +61,7 @@
 <script>
 // O endereço do karaokê muda a cada noite (túnel da Cloudflare): o programa do bar escreve o de hoje em endereco.json.
 // O ngrok é o endereço de reserva.
+const FIXO = 'https://bar80bsb.duckdns.org'; // DuckDNS: endereço fixo do bar
 const RESERVA = 'https://manpower-protozoan-murky.ngrok-free.dev';
 // Horário guardado da última vez que o karaokê respondeu (ou o padrão do bar)
 const HOURS_DEFAULT = { openTime: '20:00', closeTime: '03:00' };
@@ -79,7 +80,7 @@ let timer = null;
 async function check() {
   clearTimeout(timer); show('checking');
   const addr = await getJson('endereco.json?t=' + Date.now());
-  const list = [...new Set([addr && addr.url, RESERVA].filter(Boolean).map((u) => u.replace(/\/+$/, '')))];
+  const list = [...new Set([FIXO, addr && addr.url, RESERVA].filter(Boolean).map((u) => u.replace(/\/+$/, '')))];
   for (const base of list) {
     const s = await getJson(base + '/api/status', { headers: { 'ngrok-skip-browser-warning': '1' } });
     if (!s || !s.karaoke) continue;
