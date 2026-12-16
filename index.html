@@ -7,95 +7,152 @@
 <title>Bar 80 — Karaokê</title>
 <link rel="icon" href="favicon.svg">
 <style>
-  /* Página fixa do Bar 80: fica no ar sempre. Se o karaokê estiver ligado, leva o cliente para ele;
-     se estiver desligado, avisa que está fechado. Nenhum dado do cliente é guardado aqui. */
+  /* Página fixa do QR Code do Bar 80. Karaokê ligado: vai direto para ele. Desligado: mostra quando abre.
+     Nenhum dado do cliente é guardado aqui. */
   @font-face { font-family: Monoton; src: url(fonts/monoton.woff2) format('woff2'); font-display: swap; }
   @font-face { font-family: PS2P; src: url(fonts/press-start-2p.woff2) format('woff2'); font-display: swap; }
   @font-face { font-family: VT323; src: url(fonts/vt323.woff2) format('woff2'); font-display: swap; }
-  :root { --accent: #ff2bd6; --accent2: #22e6ff; --yellow: #ffe14d; --ok: #39ff88; --bad: #ff4d6d; --bg: #07051a; }
+  :root { --pink: #ff2bd6; --cyan: #22e6ff; --yellow: #ffe14d; --bad: #ff4d6d; --bg: #07051a; }
   * { box-sizing: border-box; }
   html, body { margin: 0; min-height: 100%; background: var(--bg); color: #f1eaff; font: 17px/1.5 system-ui, sans-serif; }
-  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 18px;
+  body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 18px; overflow-x: hidden;
     background: linear-gradient(180deg, #07051a 0%, #2a0a4d 55%, #ff2bd655 70%, #07051a 71%),
       repeating-linear-gradient(90deg, rgba(255, 43, 214, .28) 0 2px, transparent 2px 60px) 0 71% / 100% 29% no-repeat,
       repeating-linear-gradient(0deg, rgba(255, 43, 214, .28) 0 2px, transparent 2px 30px) 0 100% / 100% 29% no-repeat, #07051a; }
   .logo { font-family: Monoton, sans-serif; font-size: clamp(3.2rem, 17vw, 6rem); line-height: 1; letter-spacing: .04em; margin: 0;
-    color: #ffd6f6; text-shadow: 0 0 6px #ff2bd6, 0 0 18px #ff2bd6, 0 0 36px #ff2bd6; }
-  .logo b { font-weight: 400; color: #d6fbff; text-shadow: 0 0 6px #22e6ff, 0 0 18px #22e6ff, 0 0 36px #22e6ff; }
-  .sub { font-family: PS2P, monospace; font-size: .8rem; color: var(--accent2); letter-spacing: .2em; margin: 14px 0 26px; text-align: center; }
-  .card { width: 100%; max-width: 420px; background: rgba(7, 5, 26, .9); border: 2px solid var(--accent); border-radius: 12px;
-    padding: 22px 20px; text-align: center; box-shadow: 0 0 26px rgba(255, 43, 214, .45); }
-  .state { font-family: VT323, monospace; font-size: 2.1rem; line-height: 1.1; margin: 0 0 8px; }
-  .open { color: var(--ok); text-shadow: 0 0 10px rgba(57, 255, 136, .6); }
-  .closed { color: var(--bad); text-shadow: 0 0 10px rgba(255, 77, 109, .6); }
-  .wait { color: var(--yellow); }
-  p { margin: 8px 0; color: #cfc4ea; }
-  a.btn, button { display: block; width: 100%; margin-top: 16px; padding: 15px; border: 0; border-radius: 8px; cursor: pointer;
-    font: 700 1rem PS2P, monospace; letter-spacing: .03em; color: #fff; text-decoration: none; text-transform: uppercase;
-    background: var(--accent); box-shadow: 0 0 16px rgba(255, 43, 214, .7); }
-  button.sec { background: transparent; border: 1px solid #5b3f8f; box-shadow: none; color: #cfc4ea; font-size: .75rem; }
-  .dots::after { content: ''; animation: d 1.2s steps(4) infinite; }
-  @keyframes d { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
-  small { display: block; margin-top: 22px; color: #8b7fae; font-size: .75rem; text-align: center; }
+    color: #ffd6f6; text-shadow: 0 0 6px var(--pink), 0 0 18px var(--pink), 0 0 36px var(--pink); }
+  .logo b { font-weight: 400; color: #d6fbff; text-shadow: 0 0 6px var(--cyan), 0 0 18px var(--cyan), 0 0 36px var(--cyan); }
+  .sub { font-family: PS2P, monospace; font-size: .8rem; color: var(--cyan); letter-spacing: .2em; margin: 14px 0 26px; text-align: center; }
+  /* Enquanto confere (1 a 3 s): só uma barrinha neon, sem texto */
+  .load { width: 180px; height: 4px; border-radius: 4px; background: #2a1650; overflow: hidden; }
+  .load::after { content: ''; display: block; width: 40%; height: 100%; background: linear-gradient(90deg, var(--pink), var(--cyan)); animation: ld 1s ease-in-out infinite alternate; }
+  @keyframes ld { from { transform: translateX(-10%); } to { transform: translateX(160%); } }
+  .card { width: 100%; max-width: 440px; background: rgba(7, 5, 26, .92); border: 2px solid var(--pink); border-radius: 14px;
+    padding: 24px 20px; text-align: center; box-shadow: 0 0 26px rgba(255, 43, 214, .45); animation: in .4s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .over { font-family: PS2P, monospace; font-size: clamp(1.2rem, 7vw, 1.6rem); color: var(--bad); text-shadow: 0 0 10px rgba(255, 77, 109, .7); margin: 4px 0 6px; }
+  .blink { animation: bl 1.1s steps(2) infinite; }
+  @keyframes bl { 50% { opacity: .25; } }
+  .lead { font-family: VT323, monospace; font-size: 1.6rem; line-height: 1.15; color: #e6dcff; margin: 6px 0 16px; }
+  .next { border: 1px solid #5b3f8f; border-radius: 10px; padding: 14px 12px; margin: 0 0 14px; background: rgba(34, 230, 255, .06); }
+  .next small { display: block; font-family: PS2P, monospace; font-size: .6rem; letter-spacing: .15em; color: var(--cyan); margin-bottom: 8px; }
+  .next b { display: block; font-family: VT323, monospace; font-size: 2rem; line-height: 1.05; color: var(--yellow); text-shadow: 0 0 8px rgba(255, 225, 77, .5); }
+  .next span { color: #cfc4ea; font-size: .95rem; }
+  .rows { text-align: left; margin: 0 auto; max-width: 340px; }
+  .row { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-bottom: 1px dashed #3a2766; color: #cfc4ea; font-size: .95rem; }
+  .row:last-child { border-bottom: 0; }
+  .row i { font-style: normal; width: 22px; text-align: center; flex: none; }
+  a { color: var(--cyan); }
+  .tip { margin-top: 16px; font-size: .9rem; color: #a99bcf; }
+  footer { margin-top: 22px; color: #8b7fae; font-size: .75rem; text-align: center; }
   .hidden { display: none !important; }
 </style>
 </head>
 <body>
   <h1 class="logo">BAR <b>80</b></h1>
   <div class="sub">★ KARAOKÊ ★</div>
-  <main class="card">
-    <div id="checking"><div class="state wait">Conferindo<span class="dots"></span></div><p>Vendo se o karaokê está ligado.</p></div>
-    <div id="open" class="hidden">
-      <div class="state open">🟢 Karaokê aberto!</div>
-      <p id="openInfo">Entrando…</p>
-      <a class="btn" id="go" href="#">🎤 Pedir música</a>
+  <div class="load" id="loading"></div>
+  <main class="card hidden" id="closed">
+    <div class="over blink">GAME OVER</div>
+    <div class="lead">O karaokê está fechado agora</div>
+    <div class="next"><small>PRÓXIMA NOITE DE KARAOKÊ</small><b id="nextWhen">–</b><span id="nextIn"></span></div>
+    <div class="rows">
+      <div class="row"><i>🎤</i><div id="days"></div></div>
+      <div class="row"><i>📍</i><div id="addr"></div></div>
+      <div class="row"><i>🕹️</i><div>Sucessos dos anos 80 e 90 para cantar com a galera.</div></div>
     </div>
-    <div id="closed" class="hidden">
-      <div class="state closed">🔴 Karaokê fechado</div>
-      <p id="hours"></p>
-      <p>Quando estiver no bar, escaneie o QR Code do telão para pedir sua música.</p>
-      <button class="sec" id="retry">↻ Tentar de novo</button>
-    </div>
+    <div class="tip">No bar, escaneie o QR Code do telão para pedir sua música.</div>
   </main>
-  <small>Bar 80 · Brasília</small>
+  <footer>Bar 80 · Brasília</footer>
 <script>
-// O endereço do karaokê muda a cada noite (túnel da Cloudflare): o programa do bar escreve o de hoje em endereco.json.
-// O ngrok é o endereço de reserva.
-const FIXO = 'https://bar80bsb.duckdns.org'; // DuckDNS: endereço fixo do bar
+// ===== Dados do bar (mude aqui) =====
+const BAR = {
+  dias: [3, 0],                 // dias com karaokê: 0 = domingo, 1 = segunda … 3 = quarta … 6 = sábado
+  abre: '20:00', fecha: '03:00',
+  endereco: 'CLS 403, Bloco C — Asa Sul, Brasília',
+  mapa: 'https://www.google.com/maps/search/?api=1&query=Bar+80+CLS+403+Bloco+C+Asa+Sul+Bras%C3%ADlia',
+};
+// Onde o karaokê pode estar: endereço fixo (DuckDNS), o de hoje (endereco.json, escrito pelo programa) e o ngrok de reserva
+const FIXO = 'https://bar80bsb.duckdns.org';
 const RESERVA = 'https://manpower-protozoan-murky.ngrok-free.dev';
-// Horário guardado da última vez que o karaokê respondeu (ou o padrão do bar)
-const HOURS_DEFAULT = { openTime: '20:00', closeTime: '03:00' };
+// =====================================
 const $ = (id) => document.getElementById(id);
-const show = (id) => ['checking', 'open', 'closed'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
-function hoursText() {
-  let h = HOURS_DEFAULT; try { h = JSON.parse(localStorage.getItem('b80_hours')) || h; } catch {}
-  return h.openTime && h.closeTime ? `O karaokê funciona das <b>${h.openTime}</b> às <b>${h.closeTime}</b>.` : '';
-}
-async function getJson(url, opts) {
-  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const PLURAL = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados'];
+const hm = (t) => t.replace(/^0/, '').replace(':00', 'h').replace(':', 'h');
+
+async function getJson(url, opts, ms) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms || 4000);
   try { const r = await fetch(url, { ...opts, signal: ctl.signal, cache: 'no-store' }); return r.ok ? await r.json() : null; }
   catch { return null; } finally { clearTimeout(t); }
 }
-let timer = null;
-async function check() {
-  clearTimeout(timer); show('checking');
-  const addr = await getJson('endereco.json?t=' + Date.now());
-  const list = [...new Set([FIXO, addr && addr.url, RESERVA].filter(Boolean).map((u) => u.replace(/\/+$/, '')))];
-  for (const base of list) {
-    const s = await getJson(base + '/api/status', { headers: { 'ngrok-skip-browser-warning': '1' } });
-    if (!s || !s.karaoke) continue;
-    try { localStorage.setItem('b80_hours', JSON.stringify({ openTime: s.openTime, closeTime: s.closeTime })); } catch {}
-    const target = base + '/' + location.search; // mantém o código do QR (check-in)
-    $('go').href = target; show('open');
-    $('openInfo').textContent = s.ordersPaused ? 'Os pedidos estão pausados agora, mas você já pode ver a fila.'
-      : s.queue ? `${s.queue} ${s.queue === 1 ? 'pessoa' : 'pessoas'} na fila. Entrando…` : 'A fila está vazia: corre que é sua vez! Entrando…';
-    setTimeout(() => { location.href = target; }, 1200);
+// Pergunta a um endereço se é o karaokê; resolve com o endereço, ou rejeita
+function probe(base) {
+  return getJson(base + '/api/status', { headers: { 'ngrok-skip-browser-warning': '1' } }).then((s) => (s && s.karaoke ? base : Promise.reject()));
+}
+// O primeiro que responder ganha (todos ao mesmo tempo)
+function firstAlive(list) {
+  return new Promise((resolve) => {
+    let left = list.length; if (!left) resolve(null);
+    for (const u of list) probe(u).then(resolve, () => { if (--left === 0) resolve(null); });
+  });
+}
+
+// Próxima noite de karaokê (a partir de agora)
+function nextNight(now) {
+  const [ah, am] = BAR.abre.split(':').map(Number);
+  for (let i = 0; i < 8; i++) {
+    const d = new Date(now); d.setDate(d.getDate() + i); d.setHours(ah, am, 0, 0);
+    if (BAR.dias.includes(d.getDay()) && d > now) return d;
+  }
+  return null;
+}
+// Agora está no horário (o karaokê deveria estar ligado)?
+function inHours(now) {
+  const [ah, am] = BAR.abre.split(':').map(Number), [fh, fm] = BAR.fecha.split(':').map(Number);
+  for (const back of [0, 1]) {
+    const start = new Date(now); start.setDate(start.getDate() - back); start.setHours(ah, am, 0, 0);
+    const end = new Date(start); end.setHours(fh, fm, 0, 0); if (end <= start) end.setDate(end.getDate() + 1);
+    if (BAR.dias.includes(start.getDay()) && now >= start && now < end) return true;
+  }
+  return false;
+}
+function showClosed() {
+  const now = new Date();
+  $('loading').classList.add('hidden'); $('closed').classList.remove('hidden');
+  const dias = [...BAR.dias].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => PLURAL[d]);
+  $('days').innerHTML = `Karaokê às <b>${dias.join(' e ')}</b>, das <b>${hm(BAR.abre)}</b> às <b>${hm(BAR.fecha)}</b>.`;
+  $('addr').innerHTML = `${BAR.endereco}<br><a href="${BAR.mapa}" target="_blank" rel="noopener">Ver no mapa ➜</a>`;
+  if (inHours(now)) {
+    $('nextWhen').textContent = 'Daqui a pouco!';
+    $('nextIn').textContent = 'É noite de karaokê: o sistema está ligando. Tente de novo em alguns minutos.';
     return;
   }
-  show('closed'); $('hours').innerHTML = hoursText();
-  timer = setTimeout(check, 20000); // confere de novo sozinho (o karaokê pode estar ligando agora)
+  const n = nextNight(now);
+  if (!n) { $('nextWhen').textContent = 'Em breve'; return; }
+  const sameDay = n.toDateString() === now.toDateString();
+  const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
+  const dia = sameDay ? 'Hoje' : n.toDateString() === tomorrow.toDateString() ? 'Amanhã' : DIAS[n.getDay()][0].toUpperCase() + DIAS[n.getDay()].slice(1);
+  $('nextWhen').textContent = `${dia}, ${n.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, às ${hm(BAR.abre)}`;
+  const mins = Math.round((n - now) / 60000), h = Math.floor(mins / 60), d = Math.floor(h / 24);
+  $('nextIn').textContent = 'Falta' + (d >= 1 ? `m ${d} dia${d > 1 ? 's' : ''}${h % 24 ? ` e ${h % 24} h` : ''}` : h >= 1 ? `m ${h} h${mins % 60 ? ` e ${mins % 60} min` : ''}` : `m ${mins} min`);
 }
-$('retry').onclick = check;
+
+let timer = null, closedShown = false;
+async function check() {
+  clearTimeout(timer);
+  // O endereço de hoje (se o programa publicou) entra na disputa assim que chegar
+  const addrP = getJson('endereco.json?t=' + Date.now(), {}, 3000).then((a) => (a && a.url ? a.url.replace(/\/+$/, '') : null));
+  const fast = firstAlive([FIXO, RESERVA]);
+  const today = addrP.then((u) => (u && u !== FIXO && u !== RESERVA ? probe(u).catch(() => null) : null));
+  const base = await new Promise((resolve) => {
+    let left = 2; const done = (v) => { if (v) resolve(v); else if (--left === 0) resolve(null); };
+    fast.then(done); today.then(done);
+  });
+  if (base) { location.replace(base + '/' + location.search); return; } // aberto: direto para o karaokê (login com o Google lá)
+  if (!closedShown) { closedShown = true; showClosed(); }
+  timer = setTimeout(check, 30000); // confere de novo sozinho: abriu, vai direto
+}
 check();
 </script>
 </body>
