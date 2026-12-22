@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07051a">
 <title>Bar 80 — Karaokê</title>
+<meta name="description" content="Peça sua música no karaokê do Bar 80, em Brasília.">
 <link rel="icon" href="favicon.svg">
+<!-- Já abre o caminho até o karaokê enquanto a página carrega: entra mais rápido no 4G -->
+<link rel="preconnect" href="https://bar80bsb.duckdns.org" crossorigin>
+<link rel="preconnect" href="https://manpower-protozoan-murky.ngrok-free.dev" crossorigin>
+<link rel="preload" href="fonts/monoton.woff2" as="font" type="font/woff2" crossorigin>
 <style>
   /* Página fixa do QR Code do Bar 80. Karaokê ligado: vai direto para ele. Desligado: mostra quando abre.
      Nenhum dado do cliente é guardado aqui. */
@@ -23,8 +28,8 @@
     color: #ffd6f6; text-shadow: 0 0 6px var(--pink), 0 0 18px var(--pink), 0 0 36px var(--pink); }
   .logo b { font-weight: 400; color: #d6fbff; text-shadow: 0 0 6px var(--cyan), 0 0 18px var(--cyan), 0 0 36px var(--cyan); }
   .sub { font-family: PS2P, monospace; font-size: .8rem; color: var(--cyan); letter-spacing: .2em; margin: 14px 0 26px; text-align: center; }
-  /* Enquanto confere (1 a 3 s): só uma barrinha neon, sem texto */
-  .load { width: 180px; height: 4px; border-radius: 4px; background: #2a1650; overflow: hidden; }
+  /* Enquanto confere: barrinha neon e um texto curto */
+  .load { width: 180px; margin: 0 auto; height: 4px; border-radius: 4px; background: #2a1650; overflow: hidden; }
   .load::after { content: ''; display: block; width: 40%; height: 100%; background: linear-gradient(90deg, var(--pink), var(--cyan)); animation: ld 1s ease-in-out infinite alternate; }
   @keyframes ld { from { transform: translateX(-10%); } to { transform: translateX(160%); } }
   .card { width: 100%; max-width: 440px; background: rgba(7, 5, 26, .92); border: 2px solid var(--pink); border-radius: 14px;
@@ -44,24 +49,27 @@
   .row i { font-style: normal; width: 22px; text-align: center; flex: none; }
   a { color: var(--cyan); }
   .tip { margin-top: 16px; font-size: .9rem; color: #a99bcf; }
+  .again { width: 100%; margin-top: 14px; padding: 12px; border-radius: 8px; border: 2px solid var(--cyan); background: transparent; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
   footer { margin-top: 22px; color: #8b7fae; font-size: .75rem; text-align: center; }
   .hidden { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { .blink, .card { animation: none; } }
 </style>
 </head>
 <body>
   <h1 class="logo">BAR <b>80</b></h1>
   <div class="sub">★ KARAOKÊ ★</div>
-  <div class="load" id="loading"></div>
+  <div id="loading"><div class="load"></div><div class="tip" id="loadTxt" role="status" style="text-align:center">Procurando o karaokê…</div></div>
   <main class="card hidden" id="closed">
-    <div class="over blink">GAME OVER</div>
-    <div class="lead">O karaokê está fechado agora</div>
-    <div class="next"><small>PRÓXIMA NOITE DE KARAOKÊ</small><b id="nextWhen">–</b><span id="nextIn"></span></div>
+    <div class="over blink" id="over">GAME OVER</div>
+    <div class="lead" id="lead">O karaokê está fechado agora</div>
+    <div class="next" id="next"><small>PRÓXIMA NOITE DE KARAOKÊ</small><b id="nextWhen">–</b><span id="nextIn"></span></div>
     <div class="rows">
       <div class="row"><i>🎤</i><div id="days"></div></div>
       <div class="row"><i>📍</i><div id="addr"></div></div>
       <div class="row"><i>🕹️</i><div>Sucessos dos anos 80 e 90 para cantar com a galera.</div></div>
     </div>
-    <div class="tip">No bar, escaneie o QR Code do telão para pedir sua música.</div>
+    <button type="button" id="again" class="again">🔄 Tentar de novo</button>
+    <div class="tip" id="tip"></div>
   </main>
   <footer>Bar 80 · Brasília</footer>
 <script>
@@ -81,23 +89,19 @@ const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quint
 const PLURAL = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados'];
 const hm = (t) => t.replace(/^0/, '').replace(':00', 'h').replace(':', 'h');
 
-async function getJson(url, opts, ms) {
+// Agora em Brasília (UTC-3), mesmo que o celular esteja com outro fuso
+const agora = () => new Date(Date.now() + (new Date().getTimezoneOffset() - 180) * 60000);
+
+// null = respondeu, mas não serve; com tell, undefined = não deu para chegar lá (sem internet)
+async function getJson(url, opts, ms, tell) {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms || 4000);
   try { const r = await fetch(url, { ...opts, signal: ctl.signal, cache: 'no-store' }); return r.ok ? await r.json() : null; }
-  catch { return null; } finally { clearTimeout(t); }
+  catch (e) { return tell && !(e instanceof SyntaxError) ? undefined : null; } finally { clearTimeout(t); }
 }
 // Pergunta a um endereço se é o karaokê; resolve com o endereço, ou rejeita
-function probe(base) {
-  return getJson(base + '/api/status', { headers: { 'ngrok-skip-browser-warning': '1' } }).then((s) => (s && s.karaoke ? base : Promise.reject()));
+function probe(base, ms) {
+  return getJson(base + '/api/status', { headers: { 'ngrok-skip-browser-warning': '1' } }, ms).then((s) => (s && s.karaoke ? base : Promise.reject()));
 }
-// O primeiro que responder ganha (todos ao mesmo tempo)
-function firstAlive(list) {
-  return new Promise((resolve) => {
-    let left = list.length; if (!left) resolve(null);
-    for (const u of list) probe(u).then(resolve, () => { if (--left === 0) resolve(null); });
-  });
-}
-
 // Próxima noite de karaokê (a partir de agora)
 function nextNight(now) {
   const [ah, am] = BAR.abre.split(':').map(Number);
@@ -117,42 +121,63 @@ function inHours(now) {
   }
   return false;
 }
-function showClosed() {
-  const now = new Date();
+// why: 'net' = o celular está sem internet (nem esta página responde); senão, o karaokê não respondeu
+function showClosed(why) {
+  const now = agora(), night = inHours(now), net = why === 'net';
   $('loading').classList.add('hidden'); $('closed').classList.remove('hidden');
+  $('over').textContent = net ? 'SEM SINAL' : night ? 'QUASE LÁ' : 'GAME OVER';
+  $('lead').textContent = net ? 'Seu celular está sem internet ou com sinal fraco' : night ? 'O karaokê não respondeu agora' : 'O karaokê está fechado agora';
+  $('tip').textContent = net ? 'Confira o Wi-Fi ou os dados móveis. Assim que voltar, esta página entra sozinha.'
+    : night ? 'Deixe esta página aberta: ela entra sozinha. Se demorar, fale com o garçom.' : 'No bar, escaneie o QR Code do telão para pedir sua música.';
+  $('next').classList.toggle('hidden', net || night);
   const dias = [...BAR.dias].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => PLURAL[d]);
   $('days').innerHTML = `Karaokê às <b>${dias.join(' e ')}</b>, das <b>${hm(BAR.abre)}</b> às <b>${hm(BAR.fecha)}</b>.`;
   $('addr').innerHTML = `${BAR.endereco}<br><a href="${BAR.mapa}" target="_blank" rel="noopener">Ver no mapa ➜</a>`;
-  if (inHours(now)) {
-    $('nextWhen').textContent = 'Daqui a pouco!';
-    $('nextIn').textContent = 'É noite de karaokê: o sistema está ligando. Tente de novo em alguns minutos.';
-    return;
-  }
+  if (net || night) return;
   const n = nextNight(now);
-  if (!n) { $('nextWhen').textContent = 'Em breve'; return; }
+  if (!n) { $('nextWhen').textContent = 'Em breve'; $('nextIn').textContent = ''; return; }
   const sameDay = n.toDateString() === now.toDateString();
   const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
   const dia = sameDay ? 'Hoje' : n.toDateString() === tomorrow.toDateString() ? 'Amanhã' : DIAS[n.getDay()][0].toUpperCase() + DIAS[n.getDay()].slice(1);
   $('nextWhen').textContent = `${dia}, ${n.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, às ${hm(BAR.abre)}`;
   const mins = Math.round((n - now) / 60000), h = Math.floor(mins / 60), d = Math.floor(h / 24);
-  $('nextIn').textContent = 'Falta' + (d >= 1 ? `m ${d} dia${d > 1 ? 's' : ''}${h % 24 ? ` e ${h % 24} h` : ''}` : h >= 1 ? `m ${h} h${mins % 60 ? ` e ${mins % 60} min` : ''}` : `m ${mins} min`);
+  $('nextIn').textContent = (d > 1 || (!d && h > 1) || (!h && mins !== 1) ? 'Faltam ' : 'Falta ') + (d >= 1 ? `${d} dia${d > 1 ? 's' : ''}${h % 24 ? ` e ${h % 24} h` : ''}` : h >= 1 ? `${h} h${mins % 60 ? ` e ${mins % 60} min` : ''}` : `${mins} min`);
 }
 
-let timer = null, closedShown = false;
-async function check() {
-  clearTimeout(timer);
+// Só diz "fechado" com certeza: 3 tentativas (no 4G a 1ª resposta às vezes demora ou se perde).
+// Depois, continua conferindo sozinho enquanto a página está na tela, e na hora em que a pessoa volta para ela.
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let timer = null, busy = false, closedShown = false, gone = false, netOk = true;
+async function findBar() {
   // O endereço de hoje (se o programa publicou) entra na disputa assim que chegar
-  const addrP = getJson('endereco.json?t=' + Date.now(), {}, 3000).then((a) => (a && a.url ? a.url.replace(/\/+$/, '') : null));
-  const fast = firstAlive([FIXO, RESERVA]);
-  const today = addrP.then((u) => (u && u !== FIXO && u !== RESERVA ? probe(u).catch(() => null) : null));
-  const base = await new Promise((resolve) => {
-    let left = 2; const done = (v) => { if (v) resolve(v); else if (--left === 0) resolve(null); };
-    fast.then(done); today.then(done);
+  const today = getJson('endereco.json?t=' + Date.now(), {}, 6000, true).then((a) => {
+    netOk = a !== undefined;
+    const u = a && /^https:\/\/[^/]+\/*$/.test(a.url || '') ? a.url.replace(/\/+$/, '') : null;
+    return u && u !== FIXO && u !== RESERVA ? probe(u, 10000) : Promise.reject();
   });
-  if (base) { location.replace(base + '/' + location.search); return; } // aberto: direto para o karaokê (login com o Google lá)
-  if (!closedShown) { closedShown = true; showClosed(); }
-  timer = setTimeout(check, 30000); // confere de novo sozinho: abriu, vai direto
+  const all = [probe(RESERVA, 10000), today];
+  return new Promise((ok) => { let left = all.length; for (const p of all) p.then(ok, () => { if (--left === 0) ok(null); }); });
 }
+function go(base) { if (gone) return; gone = true; clearTimeout(timer); location.replace(base + '/' + location.search); } // aberto: direto para o karaokê (login com o Google lá)
+async function check() {
+  if (busy || gone) return; busy = true; clearTimeout(timer);
+  const fixo = probe(FIXO, 5000).then(go, () => {}); // corre por fora: não atrasa as tentativas dos outros
+  for (let n = 0; n < (closedShown ? 1 : 3) && !gone; n++) {
+    if (n) { $('loadTxt').textContent = 'Procurando o karaokê… só um instante'; await wait(1200); }
+    const base = await findBar();
+    if (base) return go(base);
+  }
+  if (!closedShown) await fixo;
+  if (gone) return;
+  closedShown = true; showClosed(netOk ? '' : 'net');
+  busy = false;
+  // Confere de novo sozinho: na noite de karaokê (ou sem internet) a cada 8 s, fora dela a cada 30 s; com a tela apagada, para
+  if (!document.hidden) timer = setTimeout(check, !netOk || inHours(agora()) ? 8000 : 30000);
+}
+$('again').onclick = () => { closedShown = false; $('loadTxt').textContent = 'Procurando o karaokê…'; $('closed').classList.add('hidden'); $('loading').classList.remove('hidden'); check(); };
+addEventListener('online', check);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else check(); });
+addEventListener('pageshow', (e) => { if (e.persisted) { gone = busy = false; check(); } }); // voltou pelo botão "voltar" do celular
 check();
 </script>
 </body>
