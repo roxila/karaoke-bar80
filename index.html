@@ -73,9 +73,10 @@
   </main>
   <footer>Bar 80 · Brasília</footer>
 <script>
-// ===== Dados do bar (mude aqui) =====
+// ===== Dados do bar =====
+// Dias e horário: o programa do karaokê manda os da configuração dele (endereco.json); estes valem enquanto ele não mandar.
 const BAR = {
-  dias: [3, 0],                 // dias com karaokê: 0 = domingo, 1 = segunda … 3 = quarta … 6 = sábado
+  dias: [3, 4, 5, 6, 0],        // dias com karaokê: 0 = domingo, 1 = segunda … 3 = quarta … 6 = sábado
   abre: '20:00', fecha: '03:00',
   endereco: 'CLS 403, Bloco C — Asa Sul, Brasília',
   mapa: 'https://www.google.com/maps/search/?api=1&query=Bar+80+CLS+403+Bloco+C+Asa+Sul+Bras%C3%ADlia',
@@ -85,6 +86,12 @@ const FIXO = 'https://bar80bsb.duckdns.org';
 const RESERVA = 'https://manpower-protozoan-murky.ngrok-free.dev';
 // =====================================
 const $ = (id) => document.getElementById(id);
+function barFrom(a) { // o que veio do programa, conferido
+  if (!a || typeof a !== 'object') return;
+  const d = Array.isArray(a.dias) ? [...new Set(a.dias)].filter((x) => Number.isInteger(x) && x >= 0 && x <= 6) : [];
+  if (d.length) BAR.dias = d;
+  for (const k of ['abre', 'fecha']) if (/^([01]\d|2[0-3]):[0-5]\d$/.test(a[k] || '')) BAR[k] = a[k];
+}
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 const PLURAL = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados'];
 const hm = (t) => t.replace(/^0/, '').replace(':00', 'h').replace(':', 'h');
@@ -101,6 +108,15 @@ async function getJson(url, opts, ms, tell) {
 // Pergunta a um endereço se é o karaokê; resolve com o endereço, ou rejeita
 function probe(base, ms) {
   return getJson(base + '/api/status', { headers: { 'ngrok-skip-browser-warning': '1' } }, ms).then((s) => (s && s.karaoke ? base : Promise.reject()));
+}
+// "de quarta a domingo", "todos os dias" ou "quartas, sextas e domingos"
+function diasTxt() {
+  const has = (d) => BAR.dias.includes((d + 7) % 7), n = BAR.dias.length, nome = (d) => DIAS[(d + 7) % 7].replace('-feira', '');
+  if (n === 7) return ' <b>todos os dias</b>';
+  const ini = [1, 2, 3, 4, 5, 6, 0].filter((d) => has(d) && !has(d - 1));
+  if (n > 2 && ini.length === 1) return ` <b>de ${nome(ini[0])} a ${nome(ini[0] + n - 1)}</b>`;
+  const l = [1, 2, 3, 4, 5, 6, 0].filter(has).map((d) => PLURAL[d]);
+  return ': <b>' + (l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' : '') + l[l.length - 1] + '</b>';
 }
 // Próxima noite de karaokê (a partir de agora)
 function nextNight(now) {
@@ -130,8 +146,7 @@ function showClosed(why) {
   $('tip').textContent = net ? 'Confira o Wi-Fi ou os dados móveis. Assim que voltar, esta página entra sozinha.'
     : night ? 'Deixe esta página aberta: ela entra sozinha. Se demorar, fale com o garçom.' : 'No bar, escaneie o QR Code do telão para pedir sua música.';
   $('next').classList.toggle('hidden', net || night);
-  const dias = [...BAR.dias].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => PLURAL[d]);
-  $('days').innerHTML = `Karaokê às <b>${dias.join(' e ')}</b>, das <b>${hm(BAR.abre)}</b> às <b>${hm(BAR.fecha)}</b>.`;
+  $('days').innerHTML = `Karaokê${diasTxt()}, das <b>${hm(BAR.abre)}</b> às <b>${hm(BAR.fecha)}</b>.`;
   $('addr').innerHTML = `${BAR.endereco}<br><a href="${BAR.mapa}" target="_blank" rel="noopener">Ver no mapa ➜</a>`;
   if (net || night) return;
   const n = nextNight(now);
@@ -151,7 +166,7 @@ let timer = null, busy = false, closedShown = false, gone = false, netOk = true;
 async function findBar() {
   // O endereço de hoje (se o programa publicou) entra na disputa assim que chegar
   const today = getJson('endereco.json?t=' + Date.now(), {}, 6000, true).then((a) => {
-    netOk = a !== undefined;
+    netOk = a !== undefined; barFrom(a);
     const u = a && /^https:\/\/[^/]+\/*$/.test(a.url || '') ? a.url.replace(/\/+$/, '') : null;
     return u && u !== FIXO && u !== RESERVA ? probe(u, 10000) : Promise.reject();
   });
